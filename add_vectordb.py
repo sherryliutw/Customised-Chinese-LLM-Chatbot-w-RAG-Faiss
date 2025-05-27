@@ -195,7 +195,7 @@ if __name__ == "__main__":
 
     ###################################################################################
     # update data (old + new / all new / all old)
-    path = "/home/mia/systex/Documents"
+    path = "/Users/Documents/Documents"
     extension = "pdf"
     # file = None
 

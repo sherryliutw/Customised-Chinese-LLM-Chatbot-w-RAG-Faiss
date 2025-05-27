@@ -18,7 +18,7 @@ from langchain_core.documents import Document
 # Import from the parent directory
 import sys
 sys.path.append('..')
-from RAG_strategy_Taide import taide_llm, system_prompt, multi_query
+from RAG_strategy_Taide_faiss import taide_llm, system_prompt, multi_query
 from langchain.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from add_vectordb import GetVectorStore
@@ -127,7 +127,7 @@ def faiss_query(question: str, retriever: FAISSRetriever) -> str:
     chain = prompt | taide_llm | StrOutputParser()
     return chain.invoke({"context": context, "question": question})
 
-async def run_evaluation():
+def run_evaluation():
     faiss_index_path = "faiss_index.bin"
     metadata_path = "faiss_metadata.pkl"
 
