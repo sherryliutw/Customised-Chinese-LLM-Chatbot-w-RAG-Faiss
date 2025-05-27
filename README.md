@@ -2,127 +2,29 @@
 
 The faiss_index.py script creates a document retrieval system that compares FAISS indexing with OpenAI embeddings in a RAG framework. It uses Supabase for data storage, applies RAGAS metrics to measure which method works better. The project uses the Taide LLM model, which is designed for Taiwanese content and provides responses in Traditional Chinese. 
 
---- 
+---
 
 ## Features
-
-- **Taiwanese-culture-tuned chatbot**
-    - Using [Taide LLM model](https://en.taide.tw/) to create a chat-bot that focuses on traditional Chinese and Taiwanese-cultural-localised content.
-
-- **FAISS-Based Retrieval**:
-    - Uses FAISS for fast, cosine-similarity-based vector search.
-    - Supports creating, saving, and loading FAISS indices.
-
-- **Using RAG**
-    - Implements Retrieval-Augmented Generation (RAG) to combine document retrieval with language model generation.
-    - Uses the multi_query function to generate multiple variations of a user query, improving the quality of retrieved documents.
-    - Leverages the retrieved documents as context for generating accurate and context-aware answers using the Taide LLM model.
-    - Ensures that the assistant provides responses in the user's language (Traditional Chinese or English) based on the input query.
-
-- **Integration with Supabase**:
-    - Downloads embeddings, metadata, and document content from a Supabase database.
-
-- **Evaluation Framework**:
-    - Compares FAISS index with OpenAI embeddings
-    - Evaluates performance using RAGAS metrics:
-        - context_precision
-        - faithfulness
-        - answer_relevancy
-        - context_recall
-
-- **Asynchronous Execution**:
-    - Uses Python's asyncio for efficient evaluation of multiple queries.
+- **Taiwanese-tuned Chatbot:** Uses [Taide LLM](https://en.taide.tw/) for Traditional Chinese, Taiwan-localized answers.
+- **FAISS & OpenAI Embedding Comparison:** Efficient vector search with FAISS; baseline retrieval with OpenAI embeddings.
+- **RAG & Multi-query:** Retrieval-Augmented Generation with query rewriting for better context.
+- **Supabase Integration:** Downloads and manages document embeddings and metadata.
+- **Evaluation:** Uses RAGAS metrics (context_precision, faithfulness, answer_relevancy, context_recall) to compare methods.
 
 ---
 
 ## Requirements
-
-**Python Libraries**
-
-Install the required dependencies using `pip`:
-
-```pip install faiss-cpu numpy pandas langchain supabase datasets ragas python-dotenv```
-
-**Environment Variables**
-
-Create an `.env` file in the parent directory with the following variables:
-
-```
-SUPABASE_URL=<your_supabase_url>
-SUPABASE_KEY=<your_supabase_key>
-OPENAI_API_KEY=<your_openai_api_key>
-```
-
-**Prerequisites for Using Taide LLM**
-
-- **Ollama Installation**:
-
-    - Ensure that the ollama CLI is installed and configured on your system.
-
-- **Model Availability**:
-
-    - The `taide` model must be downloaded and available for use with the ollama CLI.
-
---- 
-
-## How It Works
-
-1. **Downloading Embeddings**
-The script fetches embeddings, metadata, and document content from a Supabase table:
-`embeddings_array, ids, metadatas, contents = download_embeddings()`
-
-2. **Creating and Saving a FAISS Index**
-The FAISS index is created using the downloaded embeddings:
-
-``` 
-index = create_faiss_index(embeddings_array)
-save_faiss_index(index, "faiss_index.bin")
-```
-
-3. **Loading an Existing FAISS Index**
-If a saved FAISS index exists, it is loaded:
-`index = load_faiss_index("faiss_index.bin")`
-
-4. **Retrieving Documents**
-The FAISSRetriever class retrieves relevant documents for a given query:
-```
-retriever = FAISSRetriever(index, ids, metadatas, contents, embeddings)
-docs = retriever.get_relevant_documents(query)
-```
-
-5. **Generating Multiple Query Variations**
-The multi_query function from RAG_strategy_Taide.py generates multiple variations of a user query to improve retrieval performance:
-`final_answer, reference_docs = multi_query(question, retriever)`
-
-6. **Evaluating Performance**
-The script evaluates the FAISS-based retriever and compares it with an original vector store using RAGAS metrics:
-```faiss_result = evaluate(faiss_evalsets, metrics=[context_precision, faithfulness, answer_relevancy, context_recall])```
-
---- 
-
-## Key Components from RAG_strategy_Taide.py
-
-1. `system_prompt`
-Defines the behavior of the AI assistant:
-system_prompt = "你是一個來自台灣的AI助理，你的名字是 TAIDE，樂於以台灣人的立場幫助使用者，會用繁體中文回答問題。"
-
-2. `taide_llm`
-A custom language model (OllamaChatModel) that processes queries and generates responses:
-`taide_llm = OllamaChatModel(model_name="taide-local")`
-
-3. `multi_query`
-Generates multiple variations of a user query to improve document retrieval:
-`final_answer, reference_docs = multi_query(question, retriever)`
+- Python packages: `faiss-cpu numpy pandas langchain supabase datasets ragas python-dotenv`
+- `.env` file with:
+  - `SUPABASE_URL`, `SUPABASE_KEY`, `OPENAI_API_KEY`
+- [Ollama](https://ollama.ai) and the `taide` model for local LLM
 
 ---
 
-## Usage
-
-Running the Script
-
-To execute the script and evaluate the retrieval system:
-
-`python faiss_index.py`
+## How It Works
+1. **Document Ingestion:** Use `add_vectordb.py` to process and upload documents to Supabase.
+2. **Indexing:** `faiss_index.py` downloads embeddings, builds/loads FAISS index, and sets up retrievers.
+3. **Retrieval & Evaluation:** For each question, retrieves answers using both FAISS and baseline, then evaluates with RAGAS metrics.
 
 ---
 
@@ -146,9 +48,13 @@ Original RAGAS Evaluation:
 0              0.80          0.85             0.83           0.75
 ```
 
---- 
+- **Document upload:**
+  - Run `add_vectordb.py` to add/update/delete documents in Supabase.
+- **Evaluation:**
+  - Run `python faiss_index.py` to compare retrieval performance and print evaluation results.
+
+---
 
 ## Notes
-    - Ensure that the Supabase table contains the required fields: id, embedding, metadata, and content.
-    - The FAISS index uses cosine similarity for document retrieval.
-    - Modify the system_prompt in the script to customize the query-answering behavior.
+- Ensure Supabase table has `id`, `embedding`, `metadata`, `content` fields.
+- Taide LLM requires Ollama and the `taide` model installed locally.
