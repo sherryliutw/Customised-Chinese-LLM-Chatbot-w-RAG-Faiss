@@ -14,6 +14,7 @@ from langchain.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 import pandas as pd
 from langchain_core.documents import Document
+import argparse
 
 # Import from the parent directory
 import sys
@@ -29,13 +30,7 @@ from ragas.metrics import answer_relevancy, faithfulness, context_recall, contex
 
 # Load environment variables
 load_dotenv('../environment.env')
-supabase_url = os.getenv("SUPABASE_URL")
-supabase_key = os.getenv("SUPABASE_KEY")
 openai_api_key = os.getenv("OPENAI_API_KEY")
-document_table = "documents"
-
-# Initialize Supabase client
-supabase: Client = create_client(supabase_url, supabase_key)
 
 # Initialize embeddings and chat model
 embeddings = OpenAIEmbeddings(openai_api_key=openai_api_key)
@@ -127,38 +122,44 @@ def faiss_query(question: str, retriever: FAISSRetriever) -> str:
     chain = prompt | taide_llm | StrOutputParser()
     return chain.invoke({"context": context, "question": question})
 
-def run_evaluation():
-    faiss_index_path = "faiss_index.bin"
-    metadata_path = "faiss_metadata.pkl"
-
-    index = load_faiss_index(faiss_index_path)
-    ids, metadatas, contents = load_metadata(metadata_path)
-
-    if index is None or ids is None:
-        print("FAISS index or metadata not found. Creating new index...")
-        print("Downloading embeddings from Supabase...")
+def run_evaluation(source="faiss_index"):
+    if source == "supabase":
+        # Initialize Supabase client only if needed
+        supabase_url = os.getenv("SUPABASE_URL")
+        supabase_key = os.getenv("SUPABASE_KEY")
+        document_table = "documents"
+        supabase: Client = create_client(supabase_url, supabase_key)
+        def download_embeddings():
+            response = supabase.table(document_table).select("id, embedding, metadata, content").execute()
+            embeddings = []
+            ids = []
+            metadatas = []
+            contents = []
+            for item in response.data:
+                embedding = json.loads(item['embedding'])
+                embeddings.append(embedding)
+                ids.append(item['id'])
+                metadatas.append(item['metadata'])
+                contents.append(item['content'])
+            return np.array(embeddings, dtype=np.float32), ids, metadatas, contents
+        print("Using Supabase as source for embeddings and metadata...")
         embeddings_array, ids, metadatas, contents = download_embeddings()
-
-        print("Creating FAISS index...")
         index = create_faiss_index(embeddings_array)
-
-        save_faiss_index(index, faiss_index_path)
-        save_metadata(ids, metadatas, contents, metadata_path)
     else:
-        print("Using existing FAISS index and metadata.")
+        print("Using local faiss_index/faiss_index.bin and faiss_index/faiss_metadata.pkl...")
+        index = load_faiss_index("faiss_index/faiss_index.bin")
+        ids, metadatas, contents = load_metadata("faiss_index/faiss_metadata.pkl")
+        if index is None or ids is None:
+            print("FAISS index or metadata not found. Please ensure faiss_index.bin and faiss_metadata.pkl exist in faiss_index/ directory.")
+            return
 
     print("Creating FAISS retriever...")
     faiss_retriever = FAISSRetriever(index, ids, metadatas, contents, embeddings)
-
-    print("Creating original vector store...")
-    original_vector_store = GetVectorStore(embeddings, supabase, document_table)
-    original_retriever = original_vector_store.as_retriever(search_kwargs={"k": 4})
 
     questions, ground_truths = load_qa_pairs()
 
     for question, ground_truth in zip(questions, ground_truths):
         print(f"\nQuestion: {question}")
-
         start_time = time()
         faiss_answer = faiss_query(question, faiss_retriever)
         faiss_docs = faiss_retriever.get_relevant_documents(question)
@@ -179,7 +180,6 @@ def run_evaluation():
             "ground_truth": [ground_truth]
         }
         faiss_evalsets = Dataset.from_dict(faiss_datasets)
-
         faiss_result = evaluate(
             faiss_evalsets,
             metrics=[
@@ -189,7 +189,6 @@ def run_evaluation():
                 context_recall,
             ],
         )
-
         print("FAISS RAGAS Evaluation:")
         print(faiss_result.to_pandas())
 
@@ -200,7 +199,6 @@ def run_evaluation():
             "ground_truth": [ground_truth]
         }
         original_evalsets = Dataset.from_dict(original_datasets)
-
         original_result = evaluate(
             original_evalsets,
             metrics=[
@@ -210,11 +208,12 @@ def run_evaluation():
                 context_recall,
             ],
         )
-
         print("Original RAGAS Evaluation:")
         print(original_result.to_pandas())
-
     print("\nPerformance comparison complete.")
 
 if __name__ == "__main__":
-    asyncio.run(run_evaluation())
+    parser = argparse.ArgumentParser(description="Run FAISS evaluation with local or Supabase source.")
+    parser.add_argument('--source', choices=['faiss_index', 'supabase'], default='faiss_index', help='Data source: faiss_index (default) or supabase')
+    args = parser.parse_args()
+    asyncio.run(run_evaluation(source=args.source))
