@@ -1,5 +1,4 @@
 # File types to ignore
-*.env
 *.db
 *.bin
 *.pkl
