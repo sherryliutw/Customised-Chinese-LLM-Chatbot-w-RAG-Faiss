@@ -35,20 +35,6 @@ openai_api_key = os.getenv("OPENAI_API_KEY")
 # Initialize embeddings and chat model
 embeddings = OpenAIEmbeddings(openai_api_key=openai_api_key)
 
-def download_embeddings():
-    response = supabase.table(document_table).select("id, embedding, metadata, content").execute()
-    embeddings = []
-    ids = []
-    metadatas = []
-    contents = []
-    for item in response.data:
-        embedding = json.loads(item['embedding'])
-        embeddings.append(embedding)
-        ids.append(item['id'])
-        metadatas.append(item['metadata'])
-        contents.append(item['content'])
-    return np.array(embeddings, dtype=np.float32), ids, metadatas, contents
-
 def create_faiss_index(embeddings):
     dimension = embeddings.shape[1]
     index = faiss.IndexFlatIP(dimension)  # Use Inner Product for cosine similarity
@@ -103,8 +89,8 @@ class FAISSRetriever:
         ]
 
 def load_qa_pairs():
-    df = pd.read_csv("../QA_database_rows.csv")
-    return df['Question'].tolist(), df['Answer'].tolist()
+    df = pd.read_csv("QA_database_rows.csv")
+    return df['question'].tolist(), df['answer'].tolist()
 
 def faiss_query(question: str, retriever: FAISSRetriever) -> str:
     docs = retriever.get_relevant_documents(question)
@@ -145,6 +131,11 @@ def run_evaluation(source="faiss_index"):
         print("Using Supabase as source for embeddings and metadata...")
         embeddings_array, ids, metadatas, contents = download_embeddings()
         index = create_faiss_index(embeddings_array)
+
+        print("Creating original vector store...")
+        original_vector_store = GetVectorStore(embeddings, supabase, document_table)
+        original_retriever = original_vector_store.as_retriever(search_kwargs={"k": 4})
+
     else:
         print("Using local faiss_index/faiss_index.bin and faiss_index/faiss_metadata.pkl...")
         index = load_faiss_index("faiss_index/faiss_index.bin")

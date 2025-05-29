@@ -25,7 +25,7 @@ from add_vectordb import GetVectorStore
 
 # Import RAGAS metrics
 from ragas import evaluate
-from ragas.metrics import answer_relevancy, faithfulness, context_recall, context_precision
+from ragas.metrics import answer_relevancy, faithfulness, context_recall, contoriginal_retrieverext_precision
 
 # Load environment variables
 load_dotenv('../environment.env')
