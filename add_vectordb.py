@@ -1,5 +1,5 @@
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv("environment.env")
 
 from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import Chroma
@@ -7,8 +7,7 @@ from langchain_community.document_loaders import TextLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_community.document_loaders import Docx2txtLoader
-from langchain.document_loaders import CSVLoader
-
+from langchain_community.document_loaders import CSVLoader
 import os
 import glob
 
@@ -181,7 +180,7 @@ class GetVectorStore(SupabaseVectorStore):
 
 if __name__ == "__main__":
 
-    load_dotenv()
+    load_dotenv("environment.env")
     supabase_url = os.environ.get("SUPABASE_URL")
     supabase_key = os.environ.get("SUPABASE_KEY")
     document_table = "documents"
@@ -194,8 +193,9 @@ if __name__ == "__main__":
     vector_store = GetVectorStore(embeddings, supabase, document_table)
 
     ###################################################################################
-    # update data (old + new / all new / all old)
-    path = "/Users/Documents/Documents"
+    # update data (old + new / all new / all old)    
+    with open("data_path.txt", "r") as f:
+        path = f.read().strip()
     extension = "pdf"
     # file = None
 
@@ -205,13 +205,13 @@ if __name__ == "__main__":
     file_list =glob.glob(os.path.join(path, f"*.{extension}"))
     # print(file_list)
     
-    # update = False
-    # document_ids, documents, document_metadatas = get_document(data_list=file_list, path=path, extension=extension, update=update)
-    # vector_store.update(documents, document_metadatas, update_existing_data=update)
+    update = True
+    document_ids, documents, document_metadatas = get_document(data_list=file_list, path=path, extension=extension, update=update)
+    vector_store.update(documents, document_metadatas, update_existing_data=update)
 
     ###################################################################################
     # insert new data (all new)
-    # vector_store.insert(documents, document_metadatas)
+    vector_store.insert(documents, document_metadatas)
 
     ###################################################################################
     # delete data
@@ -219,7 +219,7 @@ if __name__ == "__main__":
     file_list = glob.glob(os.path.join(path, f"*.docx"))
     file_list = [os.path.basename(file_path) for file_path in file_list]
     print(file_list)
-    vector_store.delete(file_list)
+    # vector_store.delete(file_list)
 
     ###################################################################################
     # get retriver

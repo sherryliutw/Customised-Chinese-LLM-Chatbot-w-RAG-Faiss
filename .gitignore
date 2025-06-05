@@ -24,3 +24,5 @@ Output/
 Modelfile
 id_rsa
 environment.env
+MYNOTE.md
+data_path.txt
