@@ -9,6 +9,7 @@
 *.docx
 *.pdf
 *.pyc
+*.json
 
 # Directories to ignore
 __pycache__/
